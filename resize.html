@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lixiod Images - Resizer</title>
+    <link rel="icon" href="/logo.png">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: var(--dark-bg); height: auto; overflow-y: auto; padding: 30px 0; }
+        .resizer-container { display: flex; gap: 30px; padding: 20px; max-width: 1000px; width: 100%; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+        .config-panel { background: var(--panel-bg); padding: 25px; border-radius: 12px; width: 320px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; }
+        .preview-panel {
+            background: repeating-conic-gradient(#1a1a1a 0% 25%, #111 0% 50%) 50% / 20px 20px;
+            padding: 20px; border-radius: 12px; border: 2px dashed var(--border); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; flex-grow: 1; min-height: 400px; position: relative; min-width: 300px;
+            transition: border-color 0.2s;
+        }
+        .preview-panel.drop-active { border-color: var(--accent); }
+        .input-group label { display: block; font-size: 11px; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        #canvas-preview { max-width: 100%; max-height: 500px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: none; }
+        .drop-zone-text { color: #888; text-align: center; }
+        #btn-download { background: var(--accent); color: #000; border: none; padding: 15px; font-weight: bold; cursor: pointer; border-radius: 6px; margin-top: 10px; }
+        .mode-tabs { display: flex; gap: 6px; }
+        .mode-tabs button { flex: 1; }
+        .mode-tabs button.active { background: var(--accent-gradient); border-color: transparent; color: #fff; }
+    </style>
+</head>
+<body>
+
+<a href="index.html" class="back-link">← RETOUR</a>
+<div class="toast-container" id="toast-container"></div>
+
+<div style="text-align: center; margin-bottom: 20px;">
+    <h1 style="color: var(--accent); letter-spacing: 5px; margin:0;">IMAGE RESIZER</h1>
+</div>
+
+<div class="resizer-container">
+    <div class="config-panel">
+        <div class="input-group">
+            <label>Sélectionner Image</label>
+            <input type="file" id="file-upload" accept="image/*" style="font-size: 10px;">
+            <div class="hint">Ou glissez une image dans l'aperçu →</div>
+        </div>
+
+        <div class="mode-tabs">
+            <button id="mode-px" class="active" onclick="setMode('px')">PIXELS</button>
+            <button id="mode-pct" onclick="setMode('pct')">POURCENTAGE</button>
+        </div>
+
+        <div id="px-controls" class="row">
+            <div class="input-group">
+                <label>Largeur (px)</label>
+                <input type="number" id="target-width" placeholder="W">
+            </div>
+            <div class="input-group">
+                <label>Hauteur (px)</label>
+                <input type="number" id="target-height" placeholder="H">
+            </div>
+        </div>
+
+        <div id="pct-controls" class="input-group" style="display:none;">
+            <label>Échelle : <span id="pct-val">100</span>%</label>
+            <input type="range" id="target-pct" min="1" max="200" value="100">
+        </div>
+
+        <div class="checkbox-group">
+            <input type="checkbox" id="keep-ratio" checked>
+            <label for="keep-ratio">Conserver le ratio</label>
+        </div>
+
+        <div class="input-group">
+            <label>Format de sortie</label>
+            <select id="export-format">
+                <option value="image/png">PNG</option>
+                <option value="image/jpeg">JPEG</option>
+                <option value="image/webp">WEBP</option>
+            </select>
+        </div>
+
+        <div class="input-group" id="quality-group" style="display:none;">
+            <label>Qualité : <span id="quality-val">90</span>%</label>
+            <input type="range" id="quality" min="1" max="100" value="90">
+        </div>
+
+        <div class="stats-box" id="stats" style="display:none;">
+            <div>Dimensions finales : <b id="final-dims">-</b></div>
+            <div>Poids estimé : <b id="est-size">-</b></div>
+        </div>
+
+        <button id="btn-download" onclick="downloadResized()">TÉLÉCHARGER L'IMAGE</button>
+    </div>
+
+    <div class="preview-panel" id="drop-zone">
+        <canvas id="canvas-preview"></canvas>
+        <div class="drop-zone-text" id="placeholder-text">
+            <span style="font-size: 40px;">🖼️</span><br>
+            Glissez une image ici ou utilisez le bouton
+        </div>
+    </div>
+</div>
+
+<script>
+    const fileUpload = document.getElementById('file-upload');
+    const canvas = document.getElementById('canvas-preview');
+    const ctx = canvas.getContext('2d', { willReadFrequently: false });
+    const widthInput = document.getElementById('target-width');
+    const heightInput = document.getElementById('target-height');
+    const pctInput = document.getElementById('target-pct');
+    const pctVal = document.getElementById('pct-val');
+    const keepRatio = document.getElementById('keep-ratio');
+    const exportFormat = document.getElementById('export-format');
+    const qualitySlider = document.getElementById('quality');
+    const qualityVal = document.getElementById('quality-val');
+    const dropZone = document.getElementById('drop-zone');
+
+    let originalImage = new Image();
+    let originalRatio = 1;
+    let mode = 'px';
+
+    function toast(message, type = '') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast' + (type ? ' ' + type : '');
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+    }
+
+    function setMode(m) {
+        mode = m;
+        document.getElementById('mode-px').classList.toggle('active', m === 'px');
+        document.getElementById('mode-pct').classList.toggle('active', m === 'pct');
+        document.getElementById('px-controls').style.display = m === 'px' ? 'grid' : 'none';
+        document.getElementById('pct-controls').style.display = m === 'pct' ? 'block' : 'none';
+        updatePreview();
+    }
+
+    function loadFile(file) {
+        if (!file || !file.type.startsWith('image/')) { toast('Fichier image invalide', 'error'); return; }
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            originalImage = new Image();
+            originalImage.onload = () => {
+                originalRatio = originalImage.width / originalImage.height;
+                widthInput.value = originalImage.width;
+                heightInput.value = originalImage.height;
+                pctInput.value = 100;
+                pctVal.innerText = 100;
+                document.getElementById('placeholder-text').style.display = 'none';
+                document.getElementById('stats').style.display = 'block';
+                canvas.style.display = 'block';
+                updatePreview();
+            };
+            originalImage.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    fileUpload.onchange = (e) => loadFile(e.target.files[0]);
+
+    ['dragenter', 'dragover'].forEach(evt => dropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drop-active');
+    }));
+    ['dragleave', 'drop'].forEach(evt => dropZone.addEventListener(evt, (e) => {
+        e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-active');
+    }));
+    dropZone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadFile(file);
+    });
+
+    widthInput.oninput = () => {
+        if (keepRatio.checked && originalImage.src) {
+            heightInput.value = Math.round(widthInput.value / originalRatio);
+        }
+        updatePreview();
+    };
+    heightInput.oninput = () => {
+        if (keepRatio.checked && originalImage.src) {
+            widthInput.value = Math.round(heightInput.value * originalRatio);
+        }
+        updatePreview();
+    };
+    pctInput.oninput = () => {
+        pctVal.innerText = pctInput.value;
+        updatePreview();
+    };
+
+    exportFormat.onchange = () => {
+        document.getElementById('quality-group').style.display = exportFormat.value === 'image/png' ? 'none' : 'block';
+        updatePreview();
+    };
+    qualitySlider.oninput = () => {
+        qualityVal.innerText = qualitySlider.value;
+        updatePreview();
+    };
+
+    function getDimensions() {
+        if (mode === 'pct') {
+            const scale = pctInput.value / 100;
+            return { w: Math.max(1, Math.round(originalImage.width * scale)), h: Math.max(1, Math.round(originalImage.height * scale)) };
+        }
+        return { w: Math.max(1, parseInt(widthInput.value, 10) || 1), h: Math.max(1, parseInt(heightInput.value, 10) || 1) };
+    }
+
+    function updatePreview() {
+        if (!originalImage.src) return;
+        const { w, h } = getDimensions();
+        canvas.width = w;
+        canvas.height = h;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        const format = exportFormat.value;
+        if (format === 'image/jpeg') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+        }
+        ctx.drawImage(originalImage, 0, 0, w, h);
+
+        document.getElementById('final-dims').innerText = w + ' × ' + h + ' px';
+        const quality = format === 'image/png' ? undefined : qualitySlider.value / 100;
+        const dataUrl = canvas.toDataURL(format, quality);
+        const bytes = Math.ceil((dataUrl.length - (dataUrl.indexOf(',') + 1)) * 0.75);
+        document.getElementById('est-size').innerText = (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    function downloadResized() {
+        if (!originalImage.src) { toast('Chargez une image d\'abord', 'error'); return; }
+        const format = exportFormat.value;
+        const quality = format === 'image/png' ? undefined : qualitySlider.value / 100;
+        const link = document.createElement('a');
+        link.download = `image-redimensionnee.${format.split('/')[1] === 'jpeg' ? 'jpg' : format.split('/')[1]}`;
+        link.href = canvas.toDataURL(format, quality);
+        link.click();
+        toast('Image téléchargée');
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Lixiod Images - QR Code</title>
+    <link rel="icon" href="/logo.png">
+    <script type="text/javascript" src="https://unpkg.com/qr-code-styling@1.5.0/lib/qr-code-styling.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; min-height: 100vh; background: var(--dark-bg); padding: 20px; overflow-y: auto; height: auto;}
+        .qr-container { display: flex; gap: 30px; max-width: 1100px; width: 100%; justify-content: center; margin-top: 20px; flex-wrap: wrap; }
+        .config-panel { background: var(--panel-bg); padding: 20px; border-radius: 12px; width: 380px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 15px; }
+        .preview-panel { background: #fff; padding: 40px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 350px; position: sticky; top: 20px; height: fit-content; gap: 16px; }
+        .input-group label { display: block; font-size: 10px; color: var(--accent); margin-bottom: 5px; text-transform: uppercase; font-weight: bold; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        #btn-download { background: var(--accent); color: black; border: none; padding: 12px; font-weight: bold; cursor: pointer; border-radius: 6px; margin-top: 4px; }
+        .format-row { display: flex; gap: 8px; }
+        .format-row select { flex-grow: 1; }
+        #char-count { font-size: 10px; color: var(--text-muted); text-align: right; margin-top: -10px; }
+    </style>
+</head>
+<body>
+
+<a href="index.html" class="back-link">← RETOUR</a>
+<div class="toast-container" id="toast-container"></div>
+
+<h1 style="color: var(--accent); letter-spacing: 5px; margin: 10px 0;">QR Code Generator</h1>
+
+<div class="qr-container">
+    <div class="config-panel">
+        <div class="input-group">
+            <label>Contenu</label>
+            <input type="text" id="qr-data" value="https://www.lixiod.fr.eu.org" maxlength="1200">
+            <div id="char-count">0 caractères</div>
+        </div>
+
+        <div class="row">
+            <div class="input-group">
+                <label>Style des points</label>
+                <select id="dots-type">
+                    <option value="square">Carré</option>
+                    <option value="dots">Points</option>
+                    <option value="rounded">Arrondi</option>
+                    <option value="extra-rounded">Extra Arrondi</option>
+                    <option value="classy">Classique Pro</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Couleur Points</label>
+                <input type="color" id="dots-color" value="#000000">
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="checkbox-group" style="text-transform:none; color:var(--text-muted); font-weight:500;">
+                <input type="checkbox" id="use-gradient"> Utiliser un dégradé
+            </label>
+            <div class="row" id="gradient-row" style="margin-top:10px; display:none;">
+                <div>
+                    <label style="font-size:9px;">Couleur 1</label>
+                    <input type="color" id="gradient-color-1" value="#00d2ff">
+                </div>
+                <div>
+                    <label style="font-size:9px;">Couleur 2</label>
+                    <input type="color" id="gradient-color-2" value="#0066ff">
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="input-group">
+                <label>Coins (Bordure)</label>
+                <select id="corners-square-type">
+                    <option value="square">Carré</option>
+                    <option value="dot">Cercle</option>
+                    <option value="extra-rounded">Arrondi</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>Coins (Intérieur)</label>
+                <select id="corners-dot-type">
+                    <option value="square">Carré</option>
+                    <option value="dot">Cercle</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="input-group">
+                <label>Fond</label>
+                <input type="color" id="bg-color" value="#ffffff">
+            </div>
+            <div class="input-group">
+                <label>Correction d'erreur</label>
+                <select id="error-level">
+                    <option value="L">L (7%)</option>
+                    <option value="M" selected>M (15%)</option>
+                    <option value="Q">Q (25%)</option>
+                    <option value="H">H (30%)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label>Taille (px)</label>
+            <input type="range" id="qr-size" min="150" max="800" value="300" step="10">
+        </div>
+
+        <div class="input-group">
+            <label>Logo Central</label>
+            <input type="file" id="logo-file" accept="image/*">
+            <button id="btn-clear-logo" style="margin-top:8px; width:100%; background:none; border:1px solid #333; color:#888; font-size:9px; padding:6px;">RETIRER LE LOGO</button>
+        </div>
+
+        <div class="input-group">
+            <label>Taille du Logo</label>
+            <input type="range" id="logo-size" min="0.1" max="0.5" step="0.05" value="0.3">
+        </div>
+
+        <div class="format-row">
+            <select id="download-format">
+                <option value="png">PNG</option>
+                <option value="jpeg">JPEG</option>
+                <option value="webp">WEBP</option>
+                <option value="svg">SVG</option>
+            </select>
+            <button id="btn-download" onclick="downloadQR()" style="flex-grow:2;">TÉLÉCHARGER</button>
+        </div>
+    </div>
+
+    <div class="preview-panel">
+        <div id="canvas-preview"></div>
+        <div style="font-size:10px; color:#888; text-align:center;">L'aperçu se met à jour automatiquement</div>
+    </div>
+</div>
+
+<script>
+    const dataInput = document.getElementById('qr-data');
+    const charCount = document.getElementById('char-count');
+    const useGradient = document.getElementById('use-gradient');
+    const gradientRow = document.getElementById('gradient-row');
+
+    function toast(message, type = '') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast' + (type ? ' ' + type : '');
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3000);
+    }
+
+    let qrCode = new QRCodeStyling({
+        width: parseInt(document.getElementById('qr-size').value, 10),
+        height: parseInt(document.getElementById('qr-size').value, 10),
+        data: dataInput.value || " ",
+        image: "",
+        qrOptions: { errorCorrectionLevel: "M" },
+        dotsOptions: { color: "#000000", type: "square" },
+        backgroundOptions: { color: "#ffffff" },
+        imageOptions: { crossOrigin: "anonymous", margin: 5 }
+    });
+
+    const updateQR = () => {
+        const data = dataInput.value.trim() || " ";
+        charCount.innerText = dataInput.value.length + ' caractères';
+
+        const dotsType = document.getElementById("dots-type").value;
+        const dotsColor = document.getElementById("dots-color").value;
+        const bgColor = document.getElementById("bg-color").value;
+        const cornerSquare = document.getElementById("corners-square-type").value;
+        const cornerDot = document.getElementById("corners-dot-type").value;
+        const logoSize = document.getElementById("logo-size").value;
+        const errorLevel = document.getElementById("error-level").value;
+        const size = parseInt(document.getElementById("qr-size").value, 10);
+
+        let dotsOptions = { type: dotsType };
+        let cornerColor = dotsColor;
+
+        if (useGradient.checked) {
+            const c1 = document.getElementById('gradient-color-1').value;
+            const c2 = document.getElementById('gradient-color-2').value;
+            dotsOptions.gradient = {
+                type: 'linear',
+                rotation: Math.PI / 4,
+                colorStops: [{ offset: 0, color: c1 }, { offset: 1, color: c2 }]
+            };
+            cornerColor = c1;
+        } else {
+            dotsOptions.color = dotsColor;
+        }
+
+        qrCode.update({
+            width: size,
+            height: size,
+            data: data,
+            qrOptions: { errorCorrectionLevel: errorLevel },
+            dotsOptions: dotsOptions,
+            backgroundOptions: { color: bgColor },
+            cornersSquareOptions: { type: cornerSquare, color: cornerColor },
+            cornersDotOptions: { type: cornerDot, color: cornerColor },
+            imageOptions: { imageSize: parseFloat(logoSize) }
+        });
+    };
+
+    useGradient.onchange = () => {
+        gradientRow.style.display = useGradient.checked ? 'grid' : 'none';
+        updateQR();
+    };
+
+    document.getElementById("logo-file").onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            qrCode.update({ image: event.target.result });
+            toast('Logo ajouté');
+        };
+        reader.readAsDataURL(file);
+    };
+
+    document.getElementById('btn-clear-logo').onclick = () => {
+        qrCode.update({ image: "" });
+        document.getElementById('logo-file').value = '';
+        toast('Logo retiré');
+    };
+
+    dataInput.oninput = updateQR;
+    document.getElementById("dots-type").onchange = updateQR;
+    document.getElementById("dots-color").oninput = updateQR;
+    document.getElementById("gradient-color-1").oninput = updateQR;
+    document.getElementById("gradient-color-2").oninput = updateQR;
+    document.getElementById("bg-color").oninput = updateQR;
+    document.getElementById("corners-square-type").onchange = updateQR;
+    document.getElementById("corners-dot-type").onchange = updateQR;
+    document.getElementById("error-level").onchange = updateQR;
+    document.getElementById("qr-size").oninput = updateQR;
+    document.getElementById("logo-size").oninput = updateQR;
+
+    qrCode.append(document.getElementById("canvas-preview"));
+    updateQR();
+
+    function downloadQR() {
+        if (!dataInput.value.trim()) { toast('Entrez un contenu', 'error'); return; }
+        const format = document.getElementById('download-format').value;
+        qrCode.download({ name: "QR_Code", extension: format });
+        toast('QR Code téléchargé');
+    }
+</script>
+
+</body>
+</html>
